@@ -129,18 +129,20 @@ const ScreenGerenteNovoPedido = {
       });
     });
     qs("#npSubmit").addEventListener("click", function () {
+      const tela = qs(".app-content") || document;
+      limparErros(tela);
       const cliente = getCliente(qs("#npCliente").value);
-const produto = getProduto(qs("#npProduto").value);
-const qtd = Math.max(1, Number(qs("#npQtd").value) || 1);
-if (!produto || !produto.nome || !produto.nome.trim()) {
-  alert("Selecione um produto para o pedido");
-  return;
-}
+      const produto = getProduto(qs("#npProduto").value);
+      const qtd = lerQuantidade(qs("#npQtd"));
 
-if (!qtd || qtd <= 0) {
-  alert("A quantidade deve ser maior que zero");
-  return;
-}
+      const erros = {};
+      if (!produto) erros.npProduto = "Escolha um produto para o pedido.";
+      const erroQtd = validarQuantidadePedido(qtd);
+      if (erroQtd) erros.npQtd = erroQtd;
+      // fiado sem cliente ia direto pro caixa como se fosse pago
+      if (pagamento === "Fiado" && !cliente) erros.npCliente = "Escolha o cliente para vender fiado.";
+      if (Object.keys(erros).length) { mostrarErrosCampos(erros); focarPrimeiroErro(tela); return; }
+
       const valor = produto.preco * qtd;
       const numero = "#" + String(state.pedidos.length + 1).padStart(3, "0");
       const novoPedido = {
@@ -212,15 +214,19 @@ const ScreenGerenteDetalhesCliente = {
     const cliente = getCliente(params.id) || state.clientes[0];
     const pagarBtn = qs("#gdcPagarBtn");
     if (pagarBtn) pagarBtn.addEventListener("click", function () {
-      openModal("Registrar pagamento",
-        '<div class="field"><label for="gdcValor">Valor recebido</label><input type="number" id="gdcValor" placeholder="0,00" min="0" step="0.01"></div>' +
+      const raiz = openModal("Registrar pagamento",
+        '<p style="font-size:.875rem;color:var(--text-secondary);margin-bottom:14px;">Dívida atual: <strong style="color:var(--blue-dark);">' + formatBRL(cliente.saldoDevedor) + '</strong></p>' +
+        '<div class="field"><label for="gdcValor">Valor recebido</label><input type="number" id="gdcValor" placeholder="0,00" min="0.01" max="' + cliente.saldoDevedor + '" step="0.01" inputmode="decimal"></div>' +
         '<div class="field"><label for="gdcForma">Forma de pagamento</label><select id="gdcForma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div>',
         '<button type="button" class="btn btn-outline btn-block" data-modal-close>Cancelar</button><button type="button" class="btn btn-primary btn-block" id="gdcConfirmar">Confirmar</button>'
       );
+      qs("#gdcValor").focus();
       qs("#gdcConfirmar").addEventListener("click", function () {
-        const val = parseFloat(qs("#gdcValor").value || "0");
-        if (!val|| val <= 0) { alert("informe um valor maior que zero."); return; }
-        cliente.saldoDevedor = Math.max(0, cliente.saldoDevedor - val);
+        limparErros(raiz);
+        const centavos = lerCentavos(qs("#gdcValor"));
+        const erro = validarPagamentoFiado(centavos, cliente.saldoDevedor);
+        if (erro) { mostrarErrosCampos({ gdcValor: erro }); focarPrimeiroErro(raiz); return; }
+        cliente.saldoDevedor = (Math.round(cliente.saldoDevedor * 100) - centavos) / 100;
         closeModal();
         render();
       });
@@ -252,16 +258,19 @@ const ScreenGerenteFiado = {
       qsa("[data-receber]").forEach(function (btn) {
         btn.addEventListener("click", function () {
           const cliente = getCliente(btn.getAttribute("data-receber"));
-          openModal("Registrar pagamento",
-            '<p style="font-size:.875rem;color:var(--text-secondary);margin-bottom:14px;">Cliente: <strong style="color:var(--blue-dark);">' + escapeHtml(cliente.nome) + '</strong></p>' +
-            '<div class="field"><label for="gfValor">Valor recebido</label><input type="number" id="gfValor" placeholder="0,00" min="0" step="0.01"></div>' +
+          const raiz = openModal("Registrar pagamento",
+            '<p style="font-size:.875rem;color:var(--text-secondary);margin-bottom:14px;">Cliente: <strong style="color:var(--blue-dark);">' + escapeHtml(cliente.nome) + '</strong> · Deve: <strong style="color:var(--blue-dark);">' + formatBRL(cliente.saldoDevedor) + '</strong></p>' +
+            '<div class="field"><label for="gfValor">Valor recebido</label><input type="number" id="gfValor" placeholder="0,00" min="0.01" max="' + cliente.saldoDevedor + '" step="0.01" inputmode="decimal"></div>' +
             '<div class="field"><label for="gfForma">Forma de pagamento</label><select id="gfForma"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div>',
             '<button type="button" class="btn btn-outline btn-block" data-modal-close>Cancelar</button><button type="button" class="btn btn-primary btn-block" id="gfConfirmar">Confirmar pagamento</button>'
           );
+          qs("#gfValor").focus();
           qs("#gfConfirmar").addEventListener("click", function () {
-            const val = parseFloat(qs("#gfValor").value || "0");
-            if (!val || val <= 0) { alert ("informe um valor maior que zero."); return }
-            cliente.saldoDevedor = Math.max(0, cliente.saldoDevedor - val);
+            limparErros(raiz);
+            const centavos = lerCentavos(qs("#gfValor"));
+            const erro = validarPagamentoFiado(centavos, cliente.saldoDevedor);
+            if (erro) { mostrarErrosCampos({ gfValor: erro }); focarPrimeiroErro(raiz); return; }
+            cliente.saldoDevedor = (Math.round(cliente.saldoDevedor * 100) - centavos) / 100;
             closeModal();
             render();
           });
