@@ -45,6 +45,45 @@ function validarTelefoneCampo(valor) {
   return null;
 }
 
+/* --- valores em dinheiro e quantidades --- */
+
+// le um valor em reais do input e devolve em CENTAVOS (inteiro), para nao ter erro de arredondamento.
+// null = campo vazio; NaN = texto invalido (letras, mais de 2 casas decimais...)
+function lerCentavos(input) {
+  if (input.validity && input.validity.badInput) return NaN;
+  const v = String(input.value || "").trim().replace(",", ".");
+  if (v === "") return null;
+  return /^-?\d+(\.\d{1,2})?$/.test(v) ? Math.round(Number(v) * 100) : NaN;
+}
+
+// pagamento de fiado: precisa ser maior que zero e nao pode passar da divida
+function validarPagamentoFiado(centavos, dividaReais) {
+  const divida = Math.round(Number(dividaReais || 0) * 100);
+  if (centavos === null) return "Informe o valor recebido.";
+  if (isNaN(centavos)) return "Valor inválido. Use só números, com até 2 casas depois da vírgula (ex.: 25,50).";
+  if (centavos < 0) return "O valor não pode ser negativo.";
+  if (centavos === 0) return "O valor precisa ser maior que zero.";
+  if (divida <= 0) return "Este cliente não tem dívida em aberto.";
+  if (centavos > divida) return "O valor passa da dívida do cliente (" + formatBRL(divida / 100) + ").";
+  return null;
+}
+
+// quantidade inteira obrigatoria, maior que zero
+function lerQuantidade(input) {
+  if (input.validity && input.validity.badInput) return NaN;
+  const v = String(input.value || "").trim();
+  if (v === "") return null;
+  return /^-?\d+$/.test(v) ? Number(v) : NaN;
+}
+
+function validarQuantidadePedido(qtd) {
+  if (qtd === null) return "Informe a quantidade.";
+  if (isNaN(qtd)) return "Use só números inteiros.";
+  if (qtd <= 0) return "A quantidade precisa ser maior que zero.";
+  if (qtd > 999) return "O máximo por pedido é 999.";
+  return null;
+}
+
 /* --- exibicao dos erros --- */
 
 // mapa: { idDoInput: "mensagem" }
